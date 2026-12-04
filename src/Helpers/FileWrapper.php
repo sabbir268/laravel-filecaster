@@ -4,7 +4,9 @@ namespace Sabbir268\LaravelFileCaster\Helpers;
 
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Facades\Image;
+use Intervention\Image\Drivers\Gd\Driver as GdDriver;
+use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
+use Intervention\Image\ImageManager;
 
 class FileWrapper
 {
@@ -276,28 +278,34 @@ class FileWrapper
                 throw new \Exception($this->driver . "driver not installed");
             }
 
-            Image::configure(['driver' => $this->driver]);
+            $width = is_null($width) ? null : (int) $width;
+            $height = is_null($height) ? null : (int) $height;
 
             $imgThumb = "cache/{$cacheFolder}/";
             $cacheFileName = str_replace('/', '-', $parentDir) . '-' . $filename;
             $savePath = $imgThumb . $cacheFileName . '.' . $extension;
             if (!Storage::disk($this->disk)->exists($savePath)) {
+                $image = $this->imageManager()->decodePath($imagePath);
                 if (!$fit) {
-                    $theimg = Image::make($imagePath)->resize($width, $height, function ($constraint) {
-                        $constraint->aspectRatio();
-                        $constraint->upsize();
-                    })->stream($extension, $weight);
+                    // Keep the aspect ratio and never upscale.
+                    $image->scaleDown($width, $height);
                 } else {
-                    $theimg = Image::make($imagePath)->fit($width, $height, function ($constraint) {
-                        // $constraint->aspectRatio();
-                        // $constraint->upsize();
-                    })->stream($extension, $weight);
+                    // Crop and resize to the exact size; a missing side mirrors the other.
+                    $image->cover($width ?? $height, $height ?? $width);
                 }
-                Storage::disk($this->disk)->put($savePath, $theimg);
+                $theimg = $image->encodeUsingFileExtension($extension, quality: (int) $weight);
+                Storage::disk($this->disk)->put($savePath, (string) $theimg);
             }
             return Storage::disk($this->disk)->url($savePath);
         } else {
             return Storage::disk($this->disk)->url($path);
         }
+    }
+
+    protected function imageManager(): ImageManager
+    {
+        $driver = $this->driver === 'imagick' ? ImagickDriver::class : GdDriver::class;
+
+        return new ImageManager($driver);
     }
 }

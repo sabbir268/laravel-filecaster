@@ -4,6 +4,14 @@ A simple file casting for laravel model to handle file upload and retrieve
 
 ---
 
+## Requirements
+
+-   PHP 8.3 or newer (tested on PHP 8.5)
+-   Laravel 10, 11, 12 or 13
+-   [Intervention Image](https://image.intervention.io) v4, with the `gd` or `imagick` extension
+
+Need PHP 7.4 / Intervention Image v2? Use version `^2.0` of this package.
+
 ## Installation
 
 ```sh
